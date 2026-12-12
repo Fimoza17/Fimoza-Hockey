@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Fimoza Hockey</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+body{background:#060913;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center}
+.scr{width:100%;max-width:900px;padding:15px;display:none;flex-direction:column;align-items:center}
+.scr.act{display:flex}
+h1{font-size:36px;background:linear-gradient(90deg,#38bdf8,#fff,#f87171);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin:10px 0}
+.card{width:100%;max-width:600px;background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:15px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:10px;flex-wrap:wrap}
+select,button,a.btn{background:#1e293b;color:#fff;border:1px solid #334155;padding:10px 14px;border-radius:8px;font-size:14px;font-weight:bold;cursor:pointer;text-decoration:none}
+button.main{background:#2563eb;border:none;font-size:16px;padding:12px 28px}
+a.tg{background:#0284c7;border:none}
+#hud{width:100%;max-width:900px;background:#0f172a;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:bold}
+#wrap{position:relative;width:100%;max-width:900px;aspect-ratio:16/9;background:#000}
+canvas{width:100%;height:100%;display:block}
+#goal{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%) scale(0);background:#dc2626;border:3px solid #facc15;padding:12px 30px;border-radius:10px;font-size:28px;font-weight:900;transition:.3s;pointer-events:none}
+#goal.show{transform:translate(-50%,-50%) scale(1)}
+.bar{width:100%;max-width:900px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px;background:#0f172a}
+.pad{display:none;width:100%;max-width:900px;justify-content:space-between;padding:10px}
+@media(max-width:800px){.pad{display:flex}}
+.pbtn{width:54px;height:54px;border-radius:50%;background:rgba(56,189,248,.25);border:2px solid #38bdf8;font-size:14px}
+</style>
+</head>
+<body>
+
+<div id="m-scr" class="scr act">
+  <h1>FIMOZA HOCKEY</h1>
+  <div class="card">
+    <div class="row"><span>Режим:</span>
+      <select id="mode">
+        <option value="tv">📺 ТВ-трансляция (ИИ vs ИИ)</option>
+        <option value="match">🏒 Быстрый матч (Вы за Хозяев)</option>
+        <option value="shootout">🎯 Буллиты</option>
+      </select>
+    </div>
+    <div class="row"><span>Арена:</span>
+      <select id="arena">
+        <option value="#f8fafc">🏟 Классический лед</option>
+        <option value="#e0f2fe">❄️ Зимняя классика</option>
+        <option value="#0f172a">🌃 Ночной неон</option>
+      </select>
+    </div>
+    <div class="row"><span>Цвет Хозяев / Гостей:</span>
+      <div><input type="color" id="hc" value="#dc2626"> <input type="color" id="ac" value="#2563eb"></div>
+    </div>
+  </div>
+  <div class="row">
+    <button class="main" onclick="start()">▶ ИГРАТЬ</button>
+    <a class="btn tg" href="https://t.me" target="_blank">✈️ Наш Telegram</a>
+  </div>
+</div>
+
+<div id="g-scr" class="scr" style="padding:0">
+  <div id="hud">
+    <div>ХОЗ <span id="sh" style="color:#facc15">0</span> : <span id="sa" style="color:#facc15">0</span> ГОС</div>
+    <div>ПЕРИОД <span id="per">1</span> | <span id="tm">02:00</span></div>
+    <div>БРОСКИ <span id="bsh">0</span>:<span id="bsa">0</span></div>
+  </div>
+  <div id="wrap">
+    <canvas id="c" width="900" height="506"></canvas>
+    <div id="goal">ГОООЛ!</div>
+  </div>
+  <div class="bar">
+    <select id="cam" onchange="cam=this.value">
+      <option value="top">🎥 Камера: Сверху</option>
+      <option value="fp_hc">🥽 1-е лицо: Центр Хозяев</option>
+      <option value="fp_hg">🥅 1-е лицо: Вратарь Хозяев</option>
+      <option value="fp_ac">🥽 1-е лицо: Центр Гостей</option>
+      <option value="fp_ag">🥅 1-е лицо: Вратарь Гостей</option>
+    </select>
+    <button onclick="spd=spd===1?2:1;this.innerText='⏩ '+spd+'x'">⏩ 1x</button>
+    <button onclick="pull=!pull;this.style.background=pull?'#2563eb':''">🥅 Снять вратаря</button>
+    <button onclick="horn()">🚨 Сирена</button>
+    <button onclick="stop()">🏠 Меню</button>
+  </div>
+  <div class="pad">
+    <div style="display:flex;gap:6px">
+      <button class="pbtn" ontouchstart="k.ArrowLeft=1" ontouchend="k.ArrowLeft=0">◀</button>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <button class="pbtn" ontouchstart="k.ArrowUp=1" ontouchend="k.ArrowUp=0">▲</button>
+        <button class="pbtn" ontouchstart="k.ArrowDown=1" ontouchend="k.ArrowDown=0">▼</button>
+      </div>
+      <button class="pbtn" ontouchstart="k.ArrowRight=1" ontouchend="k.ArrowRight=0">▶</button>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="pbtn" ontouchstart="pass()">ПАС</button>
+      <button class="pbtn" style="border-color:#f87171" ontouchstart="shoot()">УДАР</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let run=0,mode='tv',ice='#f8fafc',hc='#dc2626',ac='#2563eb',cam='top',spd=1,pull=0;
+let sh=0,sa=0,bsh=0,bsa=0,per=1,tm=120,cel=0,k={},actx=null;
+let puck={x:450,y:253,vx:0,vy:0,own:null,cd:0},pl=[];
+
+window.onkeydown=e=>{k[e.code]=1;if(e.code==='Space')shoot();if(e.code==='KeyE')pass();};
+window.onkeyup=e=>k[e.code]=0;
+
+function horn(){
+  if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();
+  let o=actx.createOscillator(),g=actx.createGain();
+  o.type='sawtooth';o.frequency.value=145;g.gain.value=0.15;
+  o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+1.2);
+}
+
+function start(){
+  mode=document.getElementById('mode').value;
+  ice=document.getElementById('arena').value;
+  hc=document.getElementById('hc').value;
+  ac=document.getElementById('ac').value;
+  sh=sa=bsh=bsa=0;per=1;tm=120;pull=0;
+  document.getElementById('m-scr').classList.remove('act');
+  document.getElementById('g-scr').classList.add('act');
+  faceoff();run=1;
+}
+function stop(){run=0;document.getElementById('g-scr').classList.remove('act');document.getElementById('m-scr').classList.add('act');}
+
+function faceoff(){
+  puck={x:450,y:253,vx:(Math.random()-.5)*2,vy:(Math.random()-.5)*2,own:null,cd:0};
+  cel=0;document.getElementById('goal').classList.remove('show');
+  pl=[
+    {id:'hg',t:'h',r:'g',x:100,y:253,vx:0,vy:0,a:0,hum:0},
+    {id:'ag',t:'a',r:'g',x:800,y:253,vx:0,vy:0,a:Math.PI,hum:0},
+    {id:'hc',t:'h',r:'s',x:400,y:253,vx:0,vy:0,a:0,hum:mode==='match'||mode==='shootout'},
+    {id:'ac',t:'a',r:'s',x:500,y:253,vx:0,vy:0,a:Math.PI,hum:0}
+  ];
+  if(mode!=='shootout'){
+    pl.push({id:'hw',t:'h',r:'s',x:320,y:150,vx:0,vy:0,a:0,hum:0},{id:'aw',t:'a',r:'s',x:580,y:350,vx:0,vy:0,a:Math.PI,hum:0});
+  }else puck.own=pl[2];
+}
+
+function shoot(){
+  let m=pl.find(p=>p.hum);if(!m||puck.own!==m)return;
+  kick(m,810,253+(Math.random()-.5)*60,13);
+}
+function pass(){
+  let m=pl.find(p=>p.hum);if(!m)return;
+  let f=pl.find(p=>p.t==='h'&&p.r==='s'&&p!==m);if(!f)return;
+  if(puck.own===m)kick(m,f.x,f.y,9);
+  m.hum=0;f.hum=1;
+}
+function kick(s,tx,ty,pw){
+  let dx=tx-puck.x,dy=ty-puck.y,d=Math.hypot(dx,dy)||1;
+  puck.own=null;puck.vx=dx/d*pw;puck.vy=dy/d*pw;puck.cd=14;
+  if(s.t==='h'&&tx>700)bsh++;if(s.t==='a'&&tx<200)bsa++;
+}
+
+function step(){
+  if(cel>0){cel--;if(cel===0)faceoff();return;}
+  if(mode!=='shootout'){
+    tm-=1/60;if(tm<=0){if(per<3){per++;tm=120;faceoff();}else{sh=sa=0;per=1;tm=120;faceoff();}}
+  }
+  if(puck.cd>0)puck.cd--;
+  pl.forEach(p=>{
+    if(p.r==='g'){
+      if(p.t==='h'&&pull){p.y+=(50-p.y)*.05;return;}
+      let gx=p.t==='h'?100:800,gy=Math.max(220,Math.min(286,puck.y));
+      p.x+=(gx-p.x)*.15;p.y+=(gy-p.y)*.07;return;
+    }
+    if(p.hum){
+      let ax=(k.ArrowRight||k.KeyD?1:0)-(k.ArrowLeft||k.KeyA?1:0);
+      let ay=(k.ArrowDown||k.KeyS?1:0)-(k.ArrowUp||k.KeyW?1:0);
+      p.vx=p.vx*.85+ax*.65;p.vy=p.vy*.85+ay*.65;
+      if(Math.hypot(p.vx,p.vy)>.2)p.a=Math.atan2(p.vy,p.vx);
+    }else{
+      let gx=p.t==='h'?810:90;
+      if(puck.own===p){
+        let dx=gx-p.x,dy=253-p.y,d=Math.hypot(dx,dy)||1;
+        p.vx=p.vx*.88+dx/d*.55;p.vy=p.vy*.88+dy/d*.55;p.a=Math.atan2(p.vy,p.vx);
+        if(d<260&&Math.random()<.05)kick(p,gx,253+(Math.random()-.5)*55,12.5);
+      }else{
+        let dx=puck.x-p.x,dy=puck.y-p.y,d=Math.hypot(dx,dy)||1;
+        p.vx=p.vx*.88+dx/d*.52;p.vy=p.vy*.88+dy/d*.52;p.a=Math.atan2(p.vy,p.vx);
+      }
+    }
+    p.x=Math.max(55,Math.min(845,p.x+p.vx));
+    p.y=Math.max(55,Math.min(451,p.y+p.vy));
+    if(!puck.own&&!puck.cd&&Math.hypot(p.x-puck.x,p.y-puck.y)<20)puck.own=p;
+  });
+  if(puck.own){
+    puck.x=puck.own.x+Math.cos(puck.own.a)*16;puck.y=puck.own.y+Math.sin(puck.own.a)*16;
+  }else{
+    puck.x+=puck.vx;puck.y+=puck.vy;puck.vx*=.992;puck.vy*=.992;
+    if(puck.x<45){puck.x=45;puck.vx*=-.75;}if(puck.x>855){puck.x=855;puck.vx*=-.75;}
+    if(puck.y<45){puck.y=45;puck.vy*=-.75;}if(puck.y>461){puck.y=461;puck.vy*=-.75;}
+    pl.filter(p=>p.r==='g').forEach(g=>{
+      if(g.t==='h'&&pull)return;
+      if(Math.hypot(g.x-puck.x,g.y-puck.y)<16){puck.vx*=-.5;puck.vy=(Math.random()-.5)*6;}
+    });
+    if(puck.x>810&&Math.abs(puck.y-253)<35){sh++;cel=110;horn();document.getElementById('goal').classList.add('show');}
+    if(puck.x<90&&Math.abs(puck.y-253)<35){sa++;cel=110;horn();document.getElementById('goal').classList.add('show');}
+  }
+  document.getElementById('sh').innerText=sh;document.getElementById('sa').innerText=sa;
+  document.getElementById('bsh').innerText=bsh;document.getElementById('bsa').innerText=bsa;
+  document.getElementById('per').innerText=per;
+  document.getElementById('tm').innerText=Math.floor(tm/60)+':'+String(Math.floor(tm%60)).padStart(2,'0');
+}
+
+function draw(){
+  if(cam.startsWith('fp_')){
+    let id=cam.replace('fp_','');if(id==='hg'&&pull)id='hc';
+    let pov=pl.find(p=>p.id===id)||pl[2];
+    x.fillStyle='#090d16';x.fillRect(0,0,900,200);
+Используйте код с осторожностью.
+x.fillStyle=hc;x.fillRect(0,175,900,25);
+x.fillStyle=ice;x.fillRect(0,200,900,306);
+let obs=[];
+pl.forEach(p=>{if(p===pov)return;let dx=p.x-pov.x,dy=p.y-pov.y,f=dxMath.cos(pov.a)+dyMath.sin(pov.a),r=-dxMath.sin(pov.a)+dyMath.cos(pov.a);if(f>15)obs.push({tp:'p',z:f,x:r,d:p});});
+let f=puck.x-pov.x,dy=puck.y-pov.y,fz=fMath.cos(pov.a)+dyMath.sin(pov.a),rx=-fMath.sin(pov.a)+dyMath.cos(pov.a);
+if(fz>10)obs.push({tp:'k',z:fz,x:rx});
+obs.sort((a,b)=>b.z-a.z);
+obs.forEach(o=>{
+let sc=500/o.z,sx=450+o.xsc,sy=200+40sc;
+if(o.tp==='p'){x.fillStyle=o.d.t==='h'?hc:ac;x.fillRect(sx-15sc,sy-65sc,30sc,65sc);}
+else{x.fillStyle=ice==='#0f172a'?'#facc15':'#000';x.beginPath();x.arc(sx,sy,6sc,0,7);x.fill();}
+});
+x.strokeStyle='#334155';x.lineWidth=14;x.beginPath();x.moveTo(680,506);x.lineTo(480,370);x.lineTo(400,385);x.stroke();
+return;
+}
+x.fillStyle='#090d16';x.fillRect(0,0,900,506);
+for(let i=0;i<50;i++){x.fillStyle=i%2?hc:'#fff';x.fillRect(20+i17,12,8,14);x.fillRect(20+i*17,480,8,14);}
+x.fillStyle=ice;x.beginPath();x.roundRect(40,40,820,426,45);x.fill();
+x.strokeStyle='#dc2626';x.lineWidth=4;x.beginPath();x.moveTo(450,40);x.lineTo(450,466);x.stroke();
+x.strokeStyle='#2563eb';x.beginPath();x.arc(450,253,55,0,7);x.stroke();
+x.strokeStyle='#dc2626';x.lineWidth=3;x.strokeRect(68,215,22,76);x.strokeRect(810,215,22,76);
+pl.forEach(p=>{
+x.save();x.translate(p.x,p.y);x.rotate(p.a);
+x.strokeStyle='#d97706';x.lineWidth=3;x.beginPath();x.moveTo(4,8);x.lineTo(22,14);x.stroke();
+x.fillStyle=p.t==='h'?hc:ac;x.beginPath();x.arc(0,0,12,0,7);x.fill();
+x.fillStyle='#fff';x.beginPath();x.arc(2,0,5,0,7);x.fill();x.restore();
+});
+x.fillStyle=ice==='#0f172a'?'#facc15':'#000';x.beginPath();x.arc(puck.x,puck.y,5,0,7);x.fill();
+}
+function loop(){if(run){for(let i=0;i<spd;i++)step();draw();}requestAnimationFrame(loop);}
+loop();
